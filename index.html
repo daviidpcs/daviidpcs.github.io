@@ -1,10 +1,4 @@
-<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>
-<title>Portfolio de montajes</title>
-<meta name="claude:search" content="Portfolio web de montajes de ordenadores. Muestra una cuadrícula de PCs con filtros por tipo y orden por fecha o precio; al abrir uno aparece su ficha técnica con componentes, pruebas de rendimiento y temperaturas. Quien edita la página puede añadir montajes, cambiar precios y subir fotos desde la propia web. Estilo limpio y sobrio, con acento verde azulado. También se conoce como portfolio de PC builds.">
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
-<style id="estilos">
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body><title>Portfolio de montajes</title><meta name="claude:search" content="Portfolio web de montajes de ordenadores. Muestra una cuadrícula de PCs con filtros por tipo y orden por fecha o precio; al abrir uno aparece su ficha técnica con componentes, pruebas de rendimiento y temperaturas. Quien edita la página puede añadir montajes, cambiar precios y subir fotos desde la propia web. Estilo limpio y sobrio, con acento verde azulado. También se conoce como portfolio de PC builds."><meta name="claude:viewport-fit-sides" content="cover"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap"><style id="estilos">
 /* Layout: cabecera sobria, cuadrícula de fichas con filtros, panel lateral con la ficha técnica y un panel de edición solo para quien puede editar. */
 :root {
   --bg: #F4F6F7;
@@ -195,10 +189,7 @@ h2 { margin: 0 0 10px; font: 600 1.5rem/1.2 var(--f-display); letter-spacing: -.
   .panel { animation: none; }
   .card { transition: none; }
 }
-</style>
-<div id="app"></div>
-<script src="datos.js"></script>
-<script id="codigo">
+</style><div id="app"></div><script type="application/json" id="datos">{"config":{"nombre":"David Faraco Karatysz","email":"david10faraco@protonmail.com","instagram":"@zdaviidpcs"},"proyectos":[{"id":"montaje-hj3l","nombre":"Ordenador Gaming RTX 2070 i7 7700k","fecha":"2026-12","precio":599,"etiquetas":["Gaming","Silencioso","Trabajo","Fiable"],"uso":"Ordenador potente y económico","resumen":"","piezas":{"cpu":"i7 7700k 4.5Ghz","placa":"z270f Gaming Asus ROG STRIX","ram":"16gb DDR4 2400Mhz","gpu":"RTX 2070 Asus ROG STRIX","almacenamiento":"240gb Nvme, 500gb HDD","refrigeracion":"Liquida NZXT Kraken x72 360mm","fuente":"Nox Urano 750w 80 Plus Bronze","caja":"Einarex Prisma 500"},"pruebas":[],"cargas":{"cpu":"","gpu":"","ruido":""},"nota":{"titulo":"","texto":""},"fotos":["091c45fd7bc183d32339bea5cd57a9e4","7f26b231a98531b5ee690dd410cd6974","19f95cbeab7b92fb8d3edae0756aca83","4c99adc54c5bf9802789a4d875d55561","eab20ac2d33d3f0db2568cc0efc23e63","3c5d2f8e7ffb26ccd0dca04ab43800f4","8087ee71b3067d0d3909f4c9a54bb7c2"],"forma":"atx","color":"#d70000","ejemplo":false}]}</script><script id="codigo">
 (function () {
 "use strict";
 
@@ -216,7 +207,7 @@ const num = new Intl.NumberFormat("es-ES", { useGrouping: "always" });
 const mes = new Intl.DateTimeFormat("es-ES", { month: "short", year: "numeric", timeZone: "UTC" });
 const fmtFecha = f => /^\d{4}-\d{2}$/.test(f || "") ? mes.format(new Date(f + "-01T00:00:00Z")) : "";
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const urlFoto = id => /^[0-9a-f]{32}$/.test(id) ? "/_blob/" + id : "fotos/" + encodeURI(id);
+const urlFoto = id => "/_blob/" + encodeURIComponent(id);
 const tag = (n, a, c) => "<" + n + a + ">" + c + "</" + n + ">";
 
 /* Datos */
@@ -232,7 +223,7 @@ function normalizar(p) {
   p.precio = Number(p.precio) || 0;
   return p;
 }
-let estado = JSON.parse(JSON.stringify(window.DATOS || { config: {}, proyectos: [] }));
+let estado = JSON.parse($("#datos").textContent);
 estado.config = estado.config || {};
 estado.proyectos = (estado.proyectos || []).map(normalizar);
 const apis = { artifact: null, assets: null };
@@ -755,6 +746,4 @@ ruta();
 try { if (sessionStorage.getItem("guardado")) { sessionStorage.removeItem("guardado"); aviso("Cambios guardados"); } } catch (e) {}
 capacidades();
 })();
-</script>
-
-</body></html>
+</script></body></html>
