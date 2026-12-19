@@ -1,0 +1,1 @@
+Sube aqui tus fotos (JPG, PNG o WebP, mejor de unos 1600 px de ancho) y apunta su nombre en datos.js.

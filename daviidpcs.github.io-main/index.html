@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Portfolio de montajes</title>
+  <meta name="claude:search" content="Portfolio web de montajes de ordenadores. Muestra una cuadrícula de PCs con filtros por tipo y orden por fecha o precio; al abrir uno aparece su ficha técnica con componentes, pruebas de rendimiento y temperaturas. Quien edita la página puede añadir montajes, cambiar precios y subir fotos desde la propia web. Estilo limpio y sobrio, con acento verde azulado. También se conoce como portfolio de PC builds.">
+  <meta name="claude:viewport-fit-sides" content="cover">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="application/json" id="datos">{"config":{"nombre":"David Faraco Karatysz","email":"david10faraco@protonmail.com","instagram":"@zdaviidpcs"},"proyectos":[{"id":"montaje-hj3l","nombre":"Ordenador Gaming RTX 2070 i7 7700k","fecha":"2026-12","precio":599,"etiquetas":["Gaming","Silencioso","Trabajo","Fiable"],"uso":"Ordenador potente y económico","resumen":"","piezas":{"cpu":"i7 7700k 4.5Ghz","placa":"z270f Gaming Asus ROG STRIX","ram":"16gb DDR4 2400Mhz","gpu":"RTX 2070 Asus ROG STRIX","almacenamiento":"240gb Nvme, 500gb HDD","refrigeracion":"Liquida NZXT Kraken x72 360mm","fuente":"Nox Urano 750w 80 Plus Bronze","caja":"Einarex Prisma 500"},"pruebas":[],"cargas":{"cpu":"","gpu":"","ruido":""},"nota":{"titulo":"","texto":""},"fotos":["091c45fd7bc183d32339bea5cd57a9e4","7f26b231a98531b5ee690dd410cd6974","19f95cbeab7b92fb8d3edae0756aca83","4c99adc54c5bf9802789a4d875d55561","eab20ac2d33d3f0db2568cc0efc23e63","3c5d2f8e7ffb26ccd0dca04ab43800f4","8087ee71b3067d0d3909f4c9a54bb7c2"],"forma":"atx","color":"#d70000","ejemplo":false},{"id":"montaje-7prf","nombre":"Ordenador Gaming RTX 2060 Xeon E5 2680 v4","fecha":"2026-11","precio":449,"etiquetas":["Gaming","Compacto"],"uso":"Ordenador perfecto para juegos competitivos como Fortnite, Valorant, Minecraft o Csgo","resumen":"","piezas":{"cpu":"Xeon E5 2560 v4 2.4Ghz","placa":"Qiyida x99 D4 con TMP 2.0","ram":"16gb DDR4 ECC","gpu":"RTX 2060 Gigabyte","almacenamiento":"512gb NVME","refrigeracion":"Refrigracion de torre","fuente":"Tempest Pulse 650w","caja":"COOLPC Titan Frame ARGB Blanco"},"pruebas":[],"cargas":{"cpu":"","gpu":"","ruido":""},"nota":{"titulo":"","texto":""},"fotos":["d5b4847c22375b99c48d4b5e7b33a1d2","51e7e9b695c2c9b01b7681b2652d6e58","f9968bf44dbd7f2873df1e8bb7e063f0","4df5b7c866bc9953ade17af0be7a6eda","96878efb394bb51b36047fe89d061b38"],"forma":"itx","color":"#ce1eb4","ejemplo":false}]}</script>
+
+  <script id="codigo">
+(function () {
+"use strict";
+
+/* Cabecera y reglas de la página: se repiten tal cual al guardar, para que la web se reescriba a sí misma. */
+const CABECERA = '<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>Portfolio de montajes</title><meta name="claude:search" content="Portfolio web de montajes de ordenadores. Muestra una cuadrícula de PCs con filtros por tipo y orden por fecha o precio; al abrir uno aparece su ficha técnica con componentes, pruebas de rendimiento y temperaturas. Quien edita la página puede añadir montajes, cambiar precios y subir fotos desde la propia web. Estilo limpio y sobrio, con acento verde azulado. También se conoce como portfolio de PC builds."><meta name="claude:viewport-fit-sides" content="cover"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap"><link rel="stylesheet" href="styles.css">';
+
+const ETIQ = [["cpu", "Procesador"], ["placa", "Placa base"], ["ram", "Memoria"], ["gpu", "Gráfica"], ["almacenamiento", "Almacenamiento"], ["refrigeracion", "Refrigeración"], ["fuente", "Fuente"], ["caja", "Caja"]];
+const PRUEBAS_SUGERIDAS = ["Cinebench R23 (multi)", "3DMark Time Spy", "Cyberpunk 2077, 1080p alto (FPS)", "Geekbench 6 (multi)", "Blender Classroom (s)"];
+
+const $ = (s, r) => (r || document).querySelector(s);
+const root = document.documentElement;
+const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
+const num = new Intl.NumberFormat("es-ES", { useGrouping: "always" });
+const mes = new Intl.DateTimeFormat("es-ES", { month: "short", year: "numeric", timeZone: "UTC" });
+const fmtFecha = f => /^\d{4}-\d{2}$/.test(f || "") ? mes.format(new Date(f + "-01T00:00:00Z")) : "";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const urlFoto = id => "/_blob/" + encodeURIComponent(id);
+const tag = (n, a, c) => "<" + n + a + ">" + c + "</" + n + ">";
+
+/* Datos */
+function normalizar(p) {
+  p.etiquetas = Array.isArray(p.etiquetas) ? p.etiquetas : [];
+  p.piezas = p.piezas || {};
+  p.pruebas = Array.isArray(p.pruebas) ? p.pruebas : [];
+  p.cargas = p.cargas || {};
+  p.nota = p.nota || { titulo: "", texto: "" };
+  p.fotos = Array.isArray(p.fotos) ? p.fotos : [];
+  p.forma = p.forma === "itx" ? "itx" : "atx";
+  p.color = /^#[0-9a-fA-F]{6}$/.test(p.color || "") ? p.color : "#0B8F7A";
+  p.precio = Number(p.precio) || 0;
+  return p;
+}
+let estado = JSON.parse($("#datos").textContent);
+estado.config = estado.config || {};
+estado.proyectos = (estado.proyectos || []).map(normalizar);
+const apis = { artifact: null, assets: null };
+let puedeEditar = false;
+
+/* Guardar: la web se reescribe entera con los datos nuevos */
+function documento(est) {
+  const datos = JSON.stringify(est).replace(/</g, "\\u003c");
+  const cod = $("#codigo").textContent;
+  return "<!DOCTYPE html><html lang=\"es\"><head>" + CABECERA + "</head><body>" +
+    '<div id="app"></div>' +
+    tag("script", ' type="application/json" id="datos"', datos) +
+    tag("script", ' id="codigo"', cod) + "</body></html>";
+}
+
+/* Ilustración de torre */
+function fan(cx, cy, r, rot) {
+  let s = '<circle class="k-ring" cx="' + cx + '" cy="' + cy + '" r="' + r + '"/>';
+  for (let i = 0; i < 5; i++) {
+    const a = (rot + i * 72) * Math.PI / 180;
+    s += '<line class="k-blade" x1="' + (cx + Math.cos(a) * r * .25).toFixed(1) + '" y1="' + (cy + Math.sin(a) * r * .25).toFixed(1) + '" x2="' + (cx + Math.cos(a) * r * .82).toFixed(1) + '" y2="' + (cy + Math.sin(a) * r * .82).toFixed(1) + '"/>';
+  }
+  return s + '<circle class="k-hub" cx="' + cx + '" cy="' + cy + '" r="' + (r * .2).toFixed(1) + '"/>';
+}
+function ilustracion(p) {
+  const ram = [184, 189, 194, 199].map(x => '<line class="k-ram" x1="' + x + '" y1="48" x2="' + x + '" y2="88"/>').join("");
+  const torre = '<ellipse class="k-shadow" cx="160" cy="223" rx="84" ry="5"/>' +
+    '<rect class="k-case" x="92" y="18" width="136" height="200" rx="10"/>' +
+    '<rect class="k-glass" x="100" y="26" width="120" height="184" rx="6"/>' +
+    fan(112, 56, 9, 10) + fan(112, 92, 9, 30) + fan(112, 128, 9, 50) +
+    '<rect class="k-board" x="128" y="34" width="86" height="114" rx="3"/>' +
+    '<circle class="k-part" cx="156" cy="66" r="13"/><circle class="k-ring" cx="156" cy="66" r="13"/><circle class="k-hub" cx="156" cy="66" r="3"/>' +
+    ram +
+    '<rect class="k-part" x="126" y="112" width="90" height="28" rx="3"/><line class="k-accline" x1="132" y1="116" x2="210" y2="116"/>' +
+    fan(152, 129, 8, 0) + fan(188, 129, 8, 36) +
+    '<rect class="k-part" x="100" y="168" width="120" height="34" rx="3"/><line class="k-accline" x1="108" y1="176" x2="212" y2="176"/>';
+  const t = p.forma === "itx" ? ' transform="translate(32 24) scale(.8)"' : "";
+  return '<svg class="ill" viewBox="0 0 320 236" role="img" aria-label="Ilustración de ' + esc(p.nombre) + '" xmlns="http://www.w3.org/2000/svg"><g' + t + '>' + torre + '</g></svg>';
+}
+const portada = p => p.fotos.length ? '<img src="' + urlFoto(p.fotos[0]) + '" alt="Foto de ' + esc(p.nombre) + '" loading="lazy" decoding="async">' : ilustracion(p);
+const resumenDe = p => p.resumen || [p.piezas.cpu, p.piezas.gpu].filter(Boolean).join(" · ");
+
+/* Estructura de la página */
+function shell() {
+  $("#app").innerHTML =
+    '<div class="demo" id="demo" hidden><div class="wrap"><b>Ejemplo</b><span id="demo-t">Vista previa con montajes de muestra.</span></div></div>' +
+    '<header class="wrap top"><span class="brand" id="brand"></span><nav class="nav" aria-label="Principal">' +
+    '<a href="#montajes">Montajes</a><a href="#contacto">Contacto</a>' +
+    '<button class="btn" id="editar" type="button" hidden>Editar</button>' +
+    '<button class="icon-btn" id="tema" type="button" aria-label="Cambiar tema claro u oscuro"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>' +
+    '</nav></header>' +
+    '<main>' +
+    '<section class="wrap hero"><span class="eyebrow">Portfolio de montajes</span><h1>Ordenadores montados a mano</h1>' +
+    '<p class="lead">Cada montaje con su ficha técnica: componentes, rendimiento medido y temperaturas en carga.</p><div class="facts" id="facts"></div></section>' +
+    '<section class="wrap" id="montajes" aria-label="Montajes"><div class="toolbar"><div class="chips" id="chips" role="group" aria-label="Filtrar por tipo"></div>' +
+    '<label class="sort">Ordenar<select id="orden"><option value="recientes">Más recientes</option><option value="menor">Precio: de menor a mayor</option><option value="mayor">Precio: de mayor a menor</option></select></label></div>' +
+    '<p class="count" id="count" aria-live="polite"></p><div class="grid" id="grid"></div></section>' +
+    '<section class="wrap contact" id="contacto"><div><h2>¿Necesitas un PC a tu medida?</h2><p>Cuéntame para qué lo vas a usar y qué presupuesto tienes, y te propongo un montaje con sus piezas y su precio.</p></div>' +
+    '<dl class="lines"><div class="line"><dt>Correo</dt><dd><span id="email"></span><button class="btn primary small" id="copiar" type="button">Copiar</button></dd></div>' +
+    '<div class="line"><dt>Instagram</dt><dd id="insta"></dd></div><div class="line"><span class="hint" id="copiado" aria-live="polite"></span></div></dl></section>' +
+    '</main><footer class="wrap foot"><span id="pie"></span></footer>' +
+    '<div class="sheet" id="sheet" hidden><div class="backdrop" id="backdrop"></div><div class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></div></div>' +
+    '<div class="sheet" id="editor" hidden><div class="backdrop"></div><div class="panel wide" id="ed-panel" role="dialog" aria-modal="true" aria-label="Editar portfolio"></div></div>' +
+    '<div class="toast" id="toast" role="status" hidden></div>';
+}
+
+/* Lista pública */
+let filtro = "Todos", orden = "recientes";
+function lista() {
+  const f = { recientes: (a, b) => (b.fecha || "").localeCompare(a.fecha || ""), menor: (a, b) => a.precio - b.precio, mayor: (a, b) => b.precio - a.precio }[orden];
+  return estado.proyectos.filter(p => filtro === "Todos" || p.etiquetas.includes(filtro)).sort(f);
+}
+function pintarPublico() {
+  const c = estado.config;
+  $("#brand").textContent = c.nombre || "";
+  $("#email").textContent = c.email || "";
+  $("#insta").textContent = c.instagram || "";
+  $("#pie").textContent = "© " + new Date().getFullYear() + " " + (c.nombre || "");
+  const hayEj = estado.proyectos.some(p => p.ejemplo);
+  $("#demo").hidden = !hayEj;
+  $("#demo-t").textContent = puedeEditar ? "Vista previa con montajes de muestra. Pulsa Editar para poner los tuyos." : "Vista previa con montajes de muestra.";
+  const ps = estado.proyectos;
+  const hechos = [ps.length + (ps.length === 1 ? " montaje" : " montajes")];
+  if (ps.length) {
+    const precios = ps.map(p => p.precio).filter(x => x > 0);
+    if (precios.length) hechos.push("de " + eur.format(Math.min.apply(null, precios)) + " a " + eur.format(Math.max.apply(null, precios)));
+    const años = ps.map(p => +(p.fecha || "").slice(0, 4)).filter(Boolean);
+    if (años.length) { const a0 = Math.min.apply(null, años), a1 = Math.max.apply(null, años); hechos.push(a0 === a1 ? "" + a0 : a0 + "–" + a1); }
+  }
+  $("#facts").innerHTML = hechos.map(t => "<span>" + esc(t) + "</span>").join("");
+  const cuenta = {};
+  ps.forEach(p => p.etiquetas.forEach(t => { cuenta[t] = (cuenta[t] || 0) + 1; }));
+  if (filtro !== "Todos" && !cuenta[filtro]) filtro = "Todos";
+  const tags = ["Todos"].concat(Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a] || a.localeCompare(b, "es")));
+  $("#chips").innerHTML = ps.length ? tags.map(t => '<button class="chip" type="button" data-tag="' + esc(t) + '" aria-pressed="' + (t === filtro) + '">' + esc(t) + "</button>").join("") : "";
+  pintarGrid();
+}
+function pintarGrid() {
+  const l = lista();
+  if (!estado.proyectos.length) {
+    $("#grid").innerHTML = '<p class="vacio">' + (puedeEditar ? "Todavía no hay montajes. Pulsa Editar para añadir el primero." : "Pronto habrá montajes aquí.") + "</p>";
+    $("#count").textContent = "";
+    return;
+  }
+  $("#grid").innerHTML = l.map(p =>
+    '<a class="card" href="#' + p.id + '" style="--pc:' + p.color + '"><div class="art">' + portada(p) + '</div><div class="card-body">' +
+    '<div class="card-head"><h3>' + esc(p.nombre) + '</h3><span class="price">' + eur.format(p.precio) + "</span></div>" +
+    '<p class="sum">' + esc(resumenDe(p)) + "</p>" +
+    '<div class="tags">' + p.etiquetas.map(t => '<span class="tag">' + esc(t) + "</span>").join("") + "</div></div></a>").join("");
+  $("#count").textContent = "Mostrando " + l.length + " de " + estado.proyectos.length + " montajes";
+}
+
+/* Ficha técnica */
+function maximos() {
+  const m = {};
+  estado.proyectos.forEach(p => p.pruebas.forEach(x => { const v = Number(x.v); if (x.n && v > 0) m[x.n] = Math.max(m[x.n] || 0, v); }));
+  return m;
+}
+function galeria(p) {
+  if (!p.fotos.length) return '<div class="art">' + ilustracion(p) + "</div>";
+  const grande = '<div class="art"><img id="foto-grande" src="' + urlFoto(p.fotos[0]) + '" alt="Foto de ' + esc(p.nombre) + '"></div>';
+  if (p.fotos.length < 2) return grande;
+  return grande + '<div class="thumbs">' + p.fotos.map((f, i) => '<button type="button" class="thumb" data-foto="' + i + '" aria-label="Ver foto ' + (i + 1) + '" aria-current="' + (i === 0) + '"><img src="' + urlFoto(f) + '" alt=""></button>').join("") + "</div>";
+}
+function ficha(p) {
+  const max = maximos();
+  const piezas = ETIQ.filter(e => p.piezas[e[0]]).map(e => "<dt>" + e[1] + "</dt><dd>" + esc(p.piezas[e[0]]) + "</dd>").join("");
+  const pruebas = p.pruebas.filter(x => x.n && Number(x.v) > 0);
+  const barras = pruebas.map(x => '<div class="bar"><div class="bar-top"><span>' + esc(x.n) + "</span><b>" + num.format(x.v) + '</b></div><div class="track"><div class="fill" style="width:' + (x.v / max[x.n] * 100).toFixed(1) + '%"></div></div></div>').join("");
+  const cargas = [["CPU en carga", p.cargas.cpu, "°C"], ["GPU en carga", p.cargas.gpu, "°C"], ["Ruido en carga, a 1 m", p.cargas.ruido, "dB(A)"]]
+    .filter(c => c[1] !== "" && c[1] != null && !isNaN(Number(c[1]))).map(c => '<dt>' + c[0] + '</dt><dd class="mono">' + c[1] + " " + c[2] + "</dd>").join("");
+  const f = fmtFecha(p.fecha);
+  return '<div class="sheet-head"><span class="eyebrow">Ficha técnica' + (f ? " · " + f : "") + '</span><button class="btn" id="cerrar" type="button">Cerrar</button></div>' +
+    galeria(p) +
+    '<h2 id="sheet-title">' + esc(p.nombre) + "</h2>" +
+    (p.uso ? '<p class="uso">' + esc(p.uso) + "</p>" : "") +
+    '<div class="meta"><div class="tags">' + p.etiquetas.map(t => '<span class="tag">' + esc(t) + "</span>").join("") + '</div><span class="price">' + eur.format(p.precio) + "</span></div>" +
+    (piezas ? '<h3>Componentes</h3><dl class="spec">' + piezas + "</dl>" : "") +
+    (barras ? "<h3>Rendimiento</h3>" + barras + '<p class="cap">Cada barra se compara con el mejor resultado de esa prueba entre mis montajes.</p>' : "") +
+    (cargas ? '<h3>Temperaturas y ruido</h3><dl class="spec">' + cargas + "</dl>" : "") +
+    (p.nota.texto ? "<h3>" + esc(p.nota.titulo || "Nota") + '</h3><p class="nota">' + esc(p.nota.texto) + "</p>" : "") +
+    '<button class="btn back" id="volver" type="button">Volver a los montajes</button>';
+}
+
+/* Abrir y cerrar la ficha con el hash de la URL */
+let abierto = false, lastY = 0, opener = null, ed = null;
+function bloquear() { root.classList.toggle("lock", abierto || !!ed); }
+function abrir(p) {
+  const panel = $("#panel");
+  panel.style.setProperty("--pc", p.color);
+  panel.innerHTML = ficha(p);
+  $("#sheet").hidden = false;
+  abierto = true;
+  bloquear();
+  panel.scrollTop = 0;
+  $("#cerrar").focus({ preventScroll: true });
+}
+function cerrar() {
+  $("#sheet").hidden = true;
+  abierto = false;
+  bloquear();
+  window.scrollTo(0, lastY);
+  if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
+}
+function ruta() {
+  if (ed) return;
+  let id = "";
+  try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+  const p = estado.proyectos.find(x => x.id === id);
+  if (p) {
+    if (!abierto) { lastY = window.scrollY; opener = document.activeElement; }
+    abrir(p);
+  } else if (abierto) {
+    cerrar();
+  }
+}
+const salir = () => { location.hash = ""; };
+
+function atraparTab(e, panel) {
+  const f = Array.prototype.slice.call(panel.querySelectorAll("button, a[href], input, select, textarea")).filter(el => !el.disabled && el.type !== "hidden" && el.offsetParent !== null);
+  if (!f.length) return;
+  const a = f[0], z = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+  else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+}
+
+/* Avisos */
+let toastT = 0;
+function aviso(t) {
+  const el = $("#toast");
+  el.textContent = t; el.hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { el.hidden = true; }, 3500);
+}
+
+/* ---------- Edición ---------- */
+const clonar = o => JSON.parse(JSON.stringify(o));
+const mesActual = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+const idNuevo = n => ((n || "montaje").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28) || "montaje") + "-" + Math.random().toString(36).slice(2, 6);
+const nuevoProyecto = () => normalizar({ id: idNuevo(""), nombre: "", fecha: mesActual(), precio: 0, etiquetas: [], uso: "", resumen: "", piezas: {}, pruebas: [], cargas: { cpu: "", gpu: "", ruido: "" }, nota: { titulo: "", texto: "" }, fotos: [], forma: "atx", color: "#0B8F7A" });
+
+function abrirEditor() {
+  if (!puedeEditar) return;
+  if (abierto) { salir(); }
+  ed = { t: { config: clonar(estado.config), proyectos: clonar(estado.proyectos) }, vista: "lista", i: -1, sucio: false, avisado: false, subiendo: 0, confirmar: "" };
+  $("#editor").hidden = false;
+  bloquear();
+  pintarEditor();
+}
+function cerrarEditor(forzar) {
+  if (!ed) return;
+  if (ed.sucio && !forzar && !ed.avisado) {
+    ed.avisado = true;
+    msg("Hay cambios sin guardar. Pulsa Cancelar otra vez para descartarlos.", true);
+    return;
+  }
+  ed = null;
+  $("#editor").hidden = true;
+  bloquear();
+  const b = $("#editar"); if (b) b.focus({ preventScroll: true });
+}
+function msg(t, err) {
+  const m = $("#ed-msg");
+  if (!m) return;
+  m.textContent = t || "";
+  m.className = "msg" + (err ? " err" : "");
+}
+function campo(l, k, v, o) {
+  o = o || {};
+  const t = o.tipo || "text";
+  const extra = (o.num ? ' data-num="1" inputmode="decimal"' : "") + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : "") + (o.lista ? ' list="' + o.lista + '"' : "") + (o.min !== undefined ? ' min="' + o.min + '"' : "") + (o.step ? ' step="' + o.step + '"' : "");
+  if (t === "area") return '<label class="f"><span>' + l + '</span><textarea data-k="' + k + '" rows="' + (o.filas || 3) + '"' + extra + ">" + esc(v) + "</textarea></label>";
+  return '<label class="f"><span>' + l + '</span><input data-k="' + k + '" type="' + t + '" value="' + esc(v) + '"' + extra + "></label>";
+}
+function miniatura(p) {
+  return '<div class="mini" style="--pc:' + p.color + '">' + (p.fotos.length ? '<img src="' + urlFoto(p.fotos[0]) + '" alt="">' : ilustracion(p)) + "</div>";
+}
+function vistaLista() {
+  const t = ed.t;
+  const filas = t.proyectos.map((p, i) =>
+    '<li class="ed-fila">' + miniatura(p) + '<div><b>' + esc(p.nombre || "Sin nombre") + "</b><small>" + eur.format(p.precio) + (p.ejemplo ? " · ejemplo" : "") + (fmtFecha(p.fecha) ? " · " + fmtFecha(p.fecha) : "") + "</small></div>" +
+    '<div class="acts"><button class="btn small" type="button" data-editar="' + i + '">Editar</button>' +
+    '<button class="btn small danger" type="button" data-borrar="' + i + '">' + (ed.confirmar === "b" + i ? "¿Seguro? Pulsa otra vez" : "Eliminar") + "</button></div></li>").join("");
+  const hayEj = t.proyectos.some(p => p.ejemplo);
+  return '<div class="sheet-head"><span class="eyebrow">Editar portfolio</span><div class="acts"><button class="btn" id="ed-cancelar" type="button">Cancelar</button><button class="btn primary" id="ed-guardar" type="button">Guardar cambios</button></div></div>' +
+    "<h2>Montajes</h2>" +
+    (t.proyectos.length ? '<ul class="ed-lista">' + filas + "</ul>" : '<p class="uso">No hay montajes. Añade el primero.</p>') +
+    '<div class="acts" style="margin-top:14px"><button class="btn primary" id="ed-nuevo" type="button">Añadir montaje</button>' +
+    (hayEj ? '<button class="btn" id="ed-quitar-ej" type="button">' + (ed.confirmar === "ej" ? "¿Seguro? Pulsa otra vez" : "Quitar los ejemplos") + "</button>" : "") + "</div>" +
+    "<h3>Datos de contacto</h3>" +
+    campo("Tu nombre", "cfg.nombre", t.config.nombre || "") +
+    campo("Correo", "cfg.email", t.config.email || "") +
+    campo("Instagram", "cfg.instagram", t.config.instagram || "") +
+    '<p class="msg" id="ed-msg" role="status"></p>';
+}
+function vistaItem() {
+  const p = ed.t.proyectos[ed.i];
+  const piezas = ETIQ.map(e => campo(e[1], "piezas." + e[0], p.piezas[e[0]] || "")).join("");
+  const usadas = {};
+  PRUEBAS_SUGERIDAS.forEach(n => { usadas[n] = 1; });
+  ed.t.proyectos.forEach(q => q.pruebas.forEach(x => { if (x.n) usadas[x.n] = 1; }));
+  const sug = '<datalist id="sug-pruebas">' + Object.keys(usadas).map(n => '<option value="' + esc(n) + '">').join("") + "</datalist>";
+  const pruebas = p.pruebas.map((x, i) =>
+    '<div class="prueba"><input aria-label="Nombre de la prueba" list="sug-pruebas" data-prueba="' + i + '" data-c="n" value="' + esc(x.n) + '" placeholder="Nombre de la prueba">' +
+    '<input aria-label="Resultado" type="number" data-prueba="' + i + '" data-c="v" value="' + esc(x.v) + '" placeholder="Resultado">' +
+    '<button class="btn small danger" type="button" data-quitar-prueba="' + i + '">Quitar</button></div>').join("");
+  const fotos = p.fotos.map((f, i) =>
+    '<div class="foto"><div class="mini"><img src="' + urlFoto(f) + '" alt="Foto ' + (i + 1) + '">' + (i === 0 ? '<span class="badge">Portada</span>' : "") + "</div>" +
+    '<div class="acts">' + (i > 0 ? '<button class="btn small" type="button" data-portada="' + i + '">Portada</button>' : "") + '<button class="btn small danger" type="button" data-quitar-foto="' + i + '">Quitar</button></div></div>').join("");
+  const subir = apis.assets
+    ? '<label class="btn primary" for="ed-file">Subir fotos</label><input class="vh" id="ed-file" type="file" accept="image/*" multiple>'
+    : '<p class="uso">La subida de fotos no está disponible en esta vista.</p>';
+  return '<div class="sheet-head"><button class="btn" id="ed-volver" type="button">Volver a la lista</button><div class="acts"><button class="btn primary" id="ed-guardar" type="button">Guardar cambios</button></div></div>' +
+    "<h2>" + esc(p.nombre || "Nuevo montaje") + "</h2>" +
+    '<h3>Datos básicos</h3>' +
+    campo("Nombre", "nombre", p.nombre) +
+    '<div class="cols">' + campo("Mes del montaje", "fecha", p.fecha, { tipo: "month", ph: "AAAA-MM" }) + campo("Precio (€)", "precio", p.precio, { tipo: "number", num: true, min: 0, step: "any" }) + "</div>" +
+    campo("Etiquetas (separadas por comas)", "etiquetas", p.etiquetas.join(", "), { ph: "Gaming, Silencioso" }) +
+    campo("Para qué es", "uso", p.uso, { tipo: "area", filas: 2 }) +
+    campo("Resumen de una línea (opcional)", "resumen", p.resumen || "", { ph: "Se rellena con procesador y gráfica si lo dejas vacío" }) +
+    "<h3>Fotos</h3>" + (p.fotos.length ? '<div class="fotos">' + fotos + "</div>" : '<p class="uso">Sin fotos: la web muestra una ilustración. La primera foto será la portada.</p>') + subir +
+    "<h3>Componentes</h3>" + piezas +
+    "<h3>Rendimiento</h3>" + sug + pruebas + '<button class="btn small" id="ed-nueva-prueba" type="button">Añadir prueba</button>' +
+    "<h3>Temperaturas y ruido</h3>" +
+    '<div class="cols">' + campo("CPU en carga (°C)", "cargas.cpu", p.cargas.cpu, { tipo: "number", num: true, min: 0 }) + campo("GPU en carga (°C)", "cargas.gpu", p.cargas.gpu, { tipo: "number", num: true, min: 0 }) + campo("Ruido a 1 m (dB)", "cargas.ruido", p.cargas.ruido, { tipo: "number", num: true, min: 0 }) + "</div>" +
+    "<h3>Nota</h3>" +
+    campo("Título de la nota", "nota.titulo", p.nota.titulo, { ph: "Problema resuelto" }) +
+    campo("Texto", "nota.texto", p.nota.texto, { tipo: "area", filas: 4 }) +
+    "<h3>Ilustración (cuando no hay foto)</h3>" +
+    '<div class="cols"><label class="f"><span>Tipo de caja</span><select data-k="forma"><option value="atx"' + (p.forma === "atx" ? " selected" : "") + '>Torre ATX</option><option value="itx"' + (p.forma === "itx" ? " selected" : "") + '>Compacta (ITX)</option></select></label>' +
+    '<label class="f"><span>Color de acento</span><input data-k="color" type="color" value="' + esc(p.color) + '"></label></div>' +
+    '<p class="msg" id="ed-msg" role="status"></p>' +
+    '<button class="btn back" id="ed-volver2" type="button">Volver a la lista</button>';
+}
+function pintarEditor() {
+  const panel = $("#ed-panel");
+  const y = panel.scrollTop;
+  panel.innerHTML = ed.vista === "lista" ? vistaLista() : vistaItem();
+  panel.scrollTop = y;
+}
+function asignar(el) {
+  const k = el.dataset.k;
+  let v = el.value;
+  if (el.dataset.num) v = v === "" ? "" : Number(v);
+  if (k.indexOf("cfg.") === 0) { ed.t.config[k.slice(4)] = v; return; }
+  const p = ed.t.proyectos[ed.i];
+  p.ejemplo = false;
+  if (k === "etiquetas") { p.etiquetas = String(v).split(",").map(s => s.trim()).filter(Boolean); return; }
+  if (k === "precio") { p.precio = v === "" ? 0 : v; return; }
+  const partes = k.split(".");
+  let o = p;
+  for (let i = 0; i < partes.length - 1; i++) o = o[partes[i]];
+  o[partes[partes.length - 1]] = v;
+}
+
+/* Fotos: se reducen a 1600 px antes de subirlas */
+async function reducir(f) {
+  try {
+    const bmp = await createImageBitmap(f);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.86));
+    if (b) return b;
+  } catch (e) {}
+  if (["image/jpeg", "image/png", "image/webp", "image/gif"].indexOf(f.type) >= 0) return f;
+  throw new Error("Formato no admitido. Usa JPG, PNG o WebP.");
+}
+function textoError(e) {
+  const c = e && e.code;
+  if (c === "too_large") return "La foto es demasiado grande.";
+  if (c === "quota_or_state") return "Se ha llenado el espacio de fotos de esta web.";
+  if (c === "rate_limited") return "Demasiado rápido. Espera un momento y repite.";
+  if (c === "not_granted" || c === "not_uploader" || c === "capability_disabled") return "No tienes permiso para subir fotos aquí.";
+  if (c === "unsupported_type") return "Formato no admitido. Usa JPG, PNG o WebP.";
+  return (e && e.message) ? String(e.message) : "No se pudo subir la foto.";
+}
+async function subirFotos(archivos) {
+  if (!apis.assets || !ed) return;
+  const lista = Array.prototype.slice.call(archivos);
+  const p = ed.t.proyectos[ed.i];
+  for (const f of lista) {
+    if (!ed) return;
+    try {
+      ed.subiendo++;
+      msg("Subiendo " + f.name + "…");
+      const blob = await reducir(f);
+      const r = await apis.assets.upload(blob, { type: blob.type || "image/jpeg" });
+      p.fotos.push(r.id);
+      p.ejemplo = false;
+      ed.sucio = true;
+      if (ed.vista === "item" && ed.t.proyectos[ed.i] === p) pintarEditor();
+    } catch (e) {
+      msg(textoError(e), true);
+    } finally {
+      if (ed) ed.subiendo--;
+    }
+  }
+  if (ed && !ed.subiendo) msg("Fotos subidas. Recuerda pulsar Guardar cambios.");
+}
+
+/* Guardar: publica la web entera con los datos nuevos */
+async function guardar() {
+  if (!ed || !apis.artifact) return;
+  if (ed.subiendo) { msg("Espera a que terminen de subirse las fotos.", true); return; }
+  const t = ed.t;
+  const sinNombre = t.proyectos.findIndex(p => !String(p.nombre || "").trim());
+  if (sinNombre >= 0) {
+    ed.vista = "item"; ed.i = sinNombre; pintarEditor();
+    msg("Pon un nombre a este montaje antes de guardar.", true);
+    return;
+  }
+  t.proyectos.forEach(p => {
+    p.nombre = p.nombre.trim();
+    p.pruebas = p.pruebas.filter(x => String(x.n || "").trim() && Number(x.v) > 0).map(x => ({ n: x.n.trim(), v: Number(x.v) }));
+  });
+  document.querySelectorAll("#ed-guardar").forEach(b => { b.disabled = true; });
+  msg("Guardando…");
+  try {
+    try { sessionStorage.setItem("guardado", "1"); } catch (e) {}
+    await apis.artifact.publish(documento(t));
+    msg("Guardado. Recargando la web…");
+  } catch (e) {
+    try { sessionStorage.removeItem("guardado"); } catch (x) {}
+    document.querySelectorAll("#ed-guardar").forEach(b => { b.disabled = false; });
+    const c = e && e.code;
+    if (c === "conflict") msg("Alguien guardó antes que tú. La web se está recargando con su versión; vuelve a hacer tus cambios.", true);
+    else if (c === "not_writer" || c === "not_granted" || c === "consent_required" || c === "capability_disabled") msg("Esta vista es de solo lectura: no se puede guardar.", true);
+    else if (c === "too_large") msg("La web ocupa demasiado. Quita alguna foto o texto largo.", true);
+    else if (c === "rate_limited") msg("Estás guardando muy seguido. Espera un momento.", true);
+    else msg("No se pudo guardar. Prueba otra vez en unos segundos.", true);
+  }
+}
+
+/* Eventos */
+function enlazar() {
+  const app = $("#app");
+  app.addEventListener("click", e => {
+    const t = e.target;
+    const chip = t.closest(".chip");
+    if (chip) { filtro = chip.dataset.tag; pintarPublico(); return; }
+    if (t.closest("#cerrar, #volver, #backdrop")) { salir(); return; }
+    const th = t.closest("[data-foto]");
+    if (th) {
+      const p = estado.proyectos.find(x => x.id === decodeURIComponent(location.hash.slice(1)));
+      if (p) {
+        $("#foto-grande").src = urlFoto(p.fotos[+th.dataset.foto]);
+        $("#panel").querySelectorAll("[data-foto]").forEach(b => b.setAttribute("aria-current", String(b === th)));
+      }
+      return;
+    }
+    if (t.closest("#editar")) { abrirEditor(); return; }
+    if (t.closest("#copiar")) { copiar(); return; }
+    if (t.closest("#tema")) { cambiarTema(); return; }
+  });
+  app.addEventListener("change", e => {
+    if (e.target.id === "orden") { orden = e.target.value; pintarGrid(); }
+    if (e.target.id === "ed-file") { const fs = e.target.files; subirFotos(fs).then(() => { const i = $("#ed-file"); if (i) i.value = ""; }); }
+  });
+  app.addEventListener("error", e => { if (e.target && e.target.tagName === "IMG") e.target.style.visibility = "hidden"; }, true);
+
+  const ep = $("#ed-panel");
+  ep.addEventListener("click", e => {
+    if (!ed) return;
+    const t = e.target.closest("button");
+    if (!t) return;
+    if (t.id === "ed-cancelar") { cerrarEditor(false); return; }
+    if (t.id === "ed-guardar") { guardar(); return; }
+    if (t.id === "ed-nuevo") { ed.t.proyectos.push(nuevoProyecto()); ed.i = ed.t.proyectos.length - 1; ed.vista = "item"; ed.sucio = true; pintarEditor(); const n = $('[data-k="nombre"]', ep); if (n) n.focus(); return; }
+    if (t.id === "ed-volver" || t.id === "ed-volver2") { ed.vista = "lista"; ed.i = -1; ed.confirmar = ""; pintarEditor(); return; }
+    if (t.id === "ed-quitar-ej") {
+      if (ed.confirmar !== "ej") { ed.confirmar = "ej"; pintarEditor(); return; }
+      ed.t.proyectos = ed.t.proyectos.filter(p => !p.ejemplo); ed.confirmar = ""; ed.sucio = true; pintarEditor(); return;
+    }
+    if (t.id === "ed-nueva-prueba") { ed.t.proyectos[ed.i].pruebas.push({ n: "", v: "" }); ed.sucio = true; pintarEditor(); return; }
+    if (t.dataset.editar !== undefined) { ed.i = +t.dataset.editar; ed.vista = "item"; ed.confirmar = ""; pintarEditor(); ep.scrollTop = 0; return; }
+    if (t.dataset.borrar !== undefined) {
+      const k = "b" + t.dataset.borrar;
+      if (ed.confirmar !== k) { ed.confirmar = k; pintarEditor(); return; }
+      ed.t.proyectos.splice(+t.dataset.borrar, 1); ed.confirmar = ""; ed.sucio = true; pintarEditor(); return;
+    }
+    const p = ed.t.proyectos[ed.i];
+    if (t.dataset.quitarPrueba !== undefined) { p.pruebas.splice(+t.dataset.quitarPrueba, 1); p.ejemplo = false; ed.sucio = true; pintarEditor(); return; }
+    if (t.dataset.quitarFoto !== undefined) { p.fotos.splice(+t.dataset.quitarFoto, 1); p.ejemplo = false; ed.sucio = true; pintarEditor(); return; }
+    if (t.dataset.portada !== undefined) { const f = p.fotos.splice(+t.dataset.portada, 1)[0]; p.fotos.unshift(f); p.ejemplo = false; ed.sucio = true; pintarEditor(); return; }
+  });
+  ep.addEventListener("input", e => {
+    if (!ed) return;
+    const el = e.target;
+    ed.sucio = true; ed.avisado = false;
+    if (el.dataset.k) { asignar(el); return; }
+    if (el.dataset.prueba !== undefined) {
+      const x = ed.t.proyectos[ed.i].pruebas[+el.dataset.prueba];
+      ed.t.proyectos[ed.i].ejemplo = false;
+      if (el.dataset.c === "n") x.n = el.value; else x.v = el.value === "" ? "" : Number(el.value);
+    }
+  });
+  ep.addEventListener("keydown", e => { if (e.key === "Tab") atraparTab(e, ep); });
+  $("#panel").addEventListener("keydown", e => { if (e.key === "Tab") atraparTab(e, $("#panel")); });
+  window.addEventListener("hashchange", ruta);
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (ed) { cerrarEditor(false); return; }
+    if (abierto) salir();
+  });
+}
+
+/* Tema y contacto */
+function cambiarTema() {
+  const oscuro = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const n = oscuro ? "light" : "dark";
+  root.dataset.theme = n;
+  try { localStorage.setItem("tema", n); } catch (e) {}
+}
+async function copiar() {
+  const av = $("#copiado");
+  try {
+    await navigator.clipboard.writeText(estado.config.email || "");
+    av.textContent = "Correo copiado";
+  } catch (e) {
+    const r = document.createRange();
+    r.selectNodeContents($("#email"));
+    const s = getSelection();
+    s.removeAllRanges(); s.addRange(r);
+    av.textContent = "Correo seleccionado: cópialo con Ctrl+C";
+  }
+  setTimeout(() => { av.textContent = ""; }, 2800);
+}
+
+/* Permisos: el botón Editar solo aparece para quien puede guardar la web */
+async function capacidades() {
+  if (!window.claude || !window.claude.use) return;
+  const pedir = n => window.claude.use(n).catch(() => null);
+  const res = await Promise.all([pedir("user"), pedir("artifact"), pedir("assets")]);
+  apis.artifact = res[1]; apis.assets = res[2];
+  let ok = false;
+  try { ok = !!(res[0] && ((await res[0].canEdit()) || (await res[0].isOwner()))); } catch (e) {}
+  puedeEditar = !!(ok && apis.artifact);
+  const b = $("#editar");
+  if (b) b.hidden = !puedeEditar;
+  pintarPublico();
+}
+
+/* Arranque */
+try { const t = localStorage.getItem("tema"); if (t === "dark" || t === "light") root.dataset.theme = t; } catch (e) {}
+shell();
+enlazar();
+pintarPublico();
+ruta();
+try { if (sessionStorage.getItem("guardado")) { sessionStorage.removeItem("guardado"); aviso("Cambios guardados"); } } catch (e) {}
+capacidades();
+})();
+  </script>
+</body>
+</html>
